@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function admins() { return get(/databases/$(db)/documents/config/admins).data.uids; }
+    function isAdmin() { return request.auth != null && request.auth.uid in admins(); }
+    function member() { return request.auth != null && (isAdmin() ||
+      get(/databases/$(db)/documents/members/$(request.auth.uid)).data.active == true); }
+    function mine(id) { return member() && request.auth.uid == id; }
+
+    match /config/admins {
+      allow read: if request.auth != null;
+      allow update: if isAdmin() && request.resource.data.uids.size() >= 1
+                    && request.resource.data.uids.size() <= 3;
+    }
+    match /config/club { allow read: if member(); allow write: if isAdmin(); }
+    match /members/{id} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == id);
+      allow write: if isAdmin();
+      allow update: if mine(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo']);
+    }
+    match /payments/{id} {
+      allow read: if isAdmin() || (member() && resource.data.uid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+    match /expenses/{id} { allow read: if member(); allow write: if isAdmin(); }
+    match /chat/{id} {
+      allow read: if member();
+      allow create: if member() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+    match /polls/{id} {
+      allow read: if member(); allow write: if isAdmin();
+      match /votes/{uid} { allow read: if member(); allow write: if mine(uid); }
+    }
+    match /tournaments/{id} {
+      allow read: if member(); allow write: if isAdmin();
+      match /comments/{c} {
+        allow read: if member();
+        allow create: if member() && request.resource.data.uid == request.auth.uid;
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}
