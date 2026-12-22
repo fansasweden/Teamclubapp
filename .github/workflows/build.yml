@@ -25,7 +25,7 @@ jobs:
           cp debug.keystore ~/.android/
       - run: npm install
       - run: npx cap add android && npx cap sync android
-      - run: run build
+      - run: npm run build
       - run: sed -i "s/versionCode 1$/versionCode $GITHUB_RUN_NUMBER/" android/app/build.gradle
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
